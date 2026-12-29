@@ -1,0 +1,135 @@
+{
+  "title": "CPTAC-SAR whole-body CT (C3N-00875) — skeleton reconstruction",
+  "source": {
+    "project": "TCIA CPTAC-SAR (The Clinical Proteomic Tumor Analysis Consortium Sarcomas Collection), whole-body CT",
+    "collection": "cptac_sar (Imaging Data Commons / IDC)",
+    "series_description": "CT WB  3.0  B30f",
+    "series_instance_uid": "1.3.6.1.4.1.14519.5.2.1.3320.3273.193828570195012288011029757668",
+    "s3_folder": "75472328-7a9a-4261-a611-04332f929f14",
+    "license": "CC BY 4.0 (TCIA; DOI 10.7937/tcia.2019.9bt23r95)",
+    "source_doi": "10.7937/tcia.2019.9bt23r95",
+    "url": "https://www.cancerimagingarchive.net/collection/cptac-sar/",
+    "citation": "The Clinical Proteomic Tumor Analysis Consortium Sarcomas Collection (CPTAC-SAR) [dataset]. The Cancer Imaging Archive, 2019."
+  },
+  "patient": {
+    "id": "C3N-00875",
+    "age": "060Y",
+    "sex": "M",
+    "study_description": "PET^WHOLEBODY_LONG_LD90 (Adult)"
+  },
+  "native": {
+    "slices_total": 975,
+    "slices_downloaded": 975,
+    "slice_step": 1,
+    "pixel_spacing_mm": 0.9765625,
+    "slice_spacing_mm": 2.0,
+    "slice_thickness_mm": 3.0,
+    "rows": 512,
+    "cols": 512
+  },
+  "volume": {
+    "file": "volume.bin",
+    "dims": [
+      320,
+      320,
+      975
+    ],
+    "extent_mm": [
+      500.0,
+      1950.0,
+      500.0
+    ],
+    "spacing_mm": [
+      1.5625,
+      1.5625,
+      2.0
+    ],
+    "window_hu": [
+      -1024.0,
+      1800.0
+    ],
+    "bytes": 99840000,
+    "table_removed": true
+  },
+  "frame": {
+    "z_min_mm": -11.0,
+    "z_max_mm": 1937.0,
+    "dz_mm": 2.0
+  },
+  "display": {
+    "kicker": "CPTAC-SAR · WHOLE-BODY CT",
+    "source": "TCIA CPTAC-SAR · 60Y 男性",
+    "native": "975 层 · 512×512 · 像素 0.9766 mm",
+    "stack": "975 层 · 层距 2 mm",
+    "note": "数据来自 NCI Imaging Data Commons / CPTAC-SAR（CC BY 4.0）· 仅供三维可视化与教学演示，不用于医疗诊断。"
+  },
+  "skeleton": {
+    "file": "skeleton.glb",
+    "vertices": 698493,
+    "triangles": 1397486,
+    "threshold_hu": 120.0,
+    "min_component_voxels": 200,
+    "gaussian_sigma": 0.9,
+    "mesh_grid": [
+      320,
+      320,
+      975
+    ],
+    "mesh_spacing_mm": [
+      1.5625,
+      1.5625,
+      2.0
+    ],
+    "mesh_scale": 1,
+    "opening_3d_iters": 0,
+    "opening_2d_iters": 0,
+    "kept_components": 7,
+    "component_policy": "skeleton chosen by the most strong-bone voxels (> bone_hu); every other component is kept if it has at least min_high_voxels voxels above bone_hu; this keeps ribs and small bones while excluding the CT table/cradle (which has no voxels above bone_hu)",
+    "simplification": "none",
+    "bbox_mm": [
+      -246.8831024169922,
+      -835.04296875,
+      -115.49224853515625,
+      246.88270568847656,
+      914.9938354492188,
+      182.8223876953125
+    ],
+    "aabb_mm": [
+      [
+        -246.8831024169922,
+        -835.04296875,
+        -115.49224853515625
+      ],
+      [
+        246.88270568847656,
+        914.9938354492188,
+        182.8223876953125
+      ]
+    ],
+    "method": "AI+threshold hybrid bone mask (TotalSegmentator total-fast + 120 HU) -> 3D closing x2 + fill holes -> Gaussian smoothing -> Marching Cubes -> Taubin smoothing",
+    "closing_3d_iterations": 2,
+    "fill_holes": true,
+    "taubin_iterations": 5
+  },
+  "generated": {
+    "when": "2026-12-29T20:54:37",
+    "script": "scripts/build_hybrid_bone_mask.py + scripts/build_mesh_from_hybrid.py"
+  },
+  "bone_mask": {
+    "file": "bone_mask.bin",
+    "dims": [
+      320,
+      320,
+      975
+    ],
+    "bytes": 99840000,
+    "method": "TotalSegmentator total-fast (AI bone labels) + threshold 120 HU detail; appendicular parts supported by proximity to AI humerus/femur; isolated high-density calcifications removed; 2-voxel closing + hole fill",
+    "ai_model": "TotalSegmentator 2.18.0, task total, --fast (3 mm model)",
+    "appendicular": "threshold 120 HU (hands, feet, lower legs; appendicular_bones task requires a license)",
+    "kept_threshold_components": [
+      1,
+      25,
+      29
+    ]
+  }
+}

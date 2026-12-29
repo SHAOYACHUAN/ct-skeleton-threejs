@@ -1,0 +1,5 @@
+# Optional deep-learning bone-mask environment (CPU torch works; CUDA is faster).
+# Create with Python 3.13, e.g. py -3.13 -m venv .venv_dl
+# torch / torchvision are installed separately (see README).
+TotalSegmentator==2.18.0
+trimesh

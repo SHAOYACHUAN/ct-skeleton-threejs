@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+.venv/
+.venv_dl/
+
+# heavy / regenerable assets
+data/dicom/
+data/cptac_ct/
+data/fdg_probe/
+data/fdg_inspect/
+data/cptac_inspect/
+data/previous_vhp/
+data/shots/
+data/inspect/
+data/variants/
+data/dl/
+data/uploads/
+data/keys.json
+data/ts/
+data/*.log
+web/cases/

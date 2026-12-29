@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="由 CPTAC-SAR 全身 CT 横断图像叠加、分割与重构的三维人体骨骼可视化（Three.js）。">
+  <title>CT 人体骨骼重构 · Three.js</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="三维人体骨骼视图"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-kicker" id="brand-kicker">CPTAC-SAR · WHOLE-BODY CT</div>
+      <h1>CT 人体骨骼重构</h1>
+    </div>
+    <div class="chips" aria-hidden="true">
+      <span class="chip" id="chip-slices">975 层</span>
+      <span class="chip" id="chip-res">512 × 512</span>
+      <span class="chip" id="chip-pixel">0.9766 mm 像素</span>
+      <span class="chip chip-accent">Three.js</span>
+    </div>
+  </header>
+
+  <aside class="panel" id="panel">
+    <div class="panel-head">
+      <span class="panel-caption">视图模式</span>
+      <button class="icon-btn" id="panel-collapse" title="收起 / 展开面板" aria-label="收起或展开面板">–</button>
+    </div>
+
+    <div class="modes" role="tablist" aria-label="视图模式">
+      <button class="mode active" data-mode="skeleton" role="tab" aria-selected="true">
+        <span class="mode-icon">◈</span>
+        <span class="mode-cn">骨骼</span>
+        <span class="mode-en">SKELETON</span>
+      </button>
+      <button class="mode" data-mode="stack" role="tab" aria-selected="false">
+        <span class="mode-icon">≡</span>
+        <span class="mode-cn">切片堆叠</span>
+        <span class="mode-en">STACK</span>
+      </button>
+      <button class="mode" data-mode="volume" role="tab" aria-selected="false">
+        <span class="mode-icon">◉</span>
+        <span class="mode-cn">体绘制</span>
+        <span class="mode-en">VOLUME</span>
+      </button>
+    </div>
+
+    <div class="panel-body" id="panel-body">
+      <div class="controls" data-mode="skeleton">
+        <div class="row toggles">
+          <label class="switch"><input type="checkbox" id="toggle-rotate"><span class="track"></span><span>自动旋转</span></label>
+          <label class="switch"><input type="checkbox" id="toggle-wireframe"><span class="track"></span><span>线框</span></label>
+          <label class="switch"><input type="checkbox" id="toggle-sliceplane"><span class="track"></span><span>切片平面</span></label>
+        </div>
+      </div>
+
+      <div class="controls" data-mode="stack" hidden>
+        <div class="field">
+          <div class="field-head"><span>叠加切片数</span><output id="out-plane-count">180</output></div>
+          <input type="range" id="range-plane-count" min="30" max="300" step="10" value="180">
+        </div>
+        <div class="field">
+          <div class="field-head"><span>层间距</span><output id="out-spread">1.00×</output></div>
+          <input type="range" id="range-spread" min="0.5" max="2.5" step="0.05" value="1">
+        </div>
+        <div class="field">
+          <div class="field-head"><span>不透明度</span><output id="out-stack-opacity">0.40</output></div>
+          <input type="range" id="range-stack-opacity" min="0.1" max="0.95" step="0.05" value="0.4">
+        </div>
+        <div class="row toggles">
+          <label class="switch"><input type="checkbox" id="toggle-stack-rotate"><span class="track"></span><span>自动旋转</span></label>
+        </div>
+      </div>
+
+      <div class="controls" data-mode="volume" hidden>
+        <div class="field">
+          <div class="field-head"><span>骨阈值</span><output id="out-threshold">260 HU</output></div>
+          <input type="range" id="range-threshold" min="120" max="600" step="10" value="260">
+        </div>
+        <div class="field">
+          <div class="field-head"><span>光线步数</span><output id="out-steps">140</output></div>
+          <input type="range" id="range-steps" min="64" max="256" step="12" value="140">
+        </div>
+        <div class="row toggles">
+          <label class="switch" title="用深度学习骨分割掩膜限制体绘制；掩膜外的软组织和孤立钙化不显示为骨"><input type="checkbox" id="toggle-aimask"><span class="track"></span><span>AI 骨掩膜</span></label>
+          <label class="switch"><input type="checkbox" id="toggle-soft" checked><span class="track"></span><span>软组织轮廓</span></label>
+          <label class="switch"><input type="checkbox" id="toggle-vol-rotate"><span class="track"></span><span>自动旋转</span></label>
+        </div>
+        <div class="mask-state" id="aimask-state">AI 骨掩膜：未启用</div>
+      </div>
+
+      <div class="field window-field">
+        <div class="field-head"><span>CT 灰阶窗</span></div>
+        <div class="seg" id="window-seg">
+          <button data-window="bone" class="active">骨窗</button>
+          <button data-window="soft">软组织窗</button>
+        </div>
+      </div>
+
+            <button class="btn" id="btn-reset">重置视角</button>
+            <button class="btn" id="btn-compare">原始 CT / 复原骨骼 对照窗口</button>
+            <button class="btn" id="btn-upload">上传新数据（DICOM / NIfTI）</button>
+
+            <div class="panel-info">
+        <div class="info-title">数据与重建</div>
+        <dl>
+          <div><dt>数据来源</dt><dd id="info-source">TCIA CPTAC-SAR · 60Y 男性</dd></div>
+          <div><dt>原始序列</dt><dd id="info-native">975 层 · 512×512 · 像素 0.9766 mm</dd></div>
+          <div><dt>叠加图像</dt><dd id="info-stack">975 层 · 层距 2 mm</dd></div>
+          <div><dt>骨阈值</dt><dd><span id="info-threshold">220</span> HU · Marching Cubes</dd></div>
+          <div><dt>骨骼网格</dt><dd><span id="info-tris">—</span> 三角面</dd></div>
+          <div><dt>AI 骨掩膜</dt><dd>TotalSegmentator total-fast + 阈值补全</dd></div>
+        </dl>
+        <a class="panel-link" href="./data/skeleton.glb" download>下载骨骼网格 (.glb)</a>
+        <a class="panel-link" id="case-home" href="./" hidden>← 返回默认病例</a>
+        <p class="panel-note" id="panel-note">数据来自 NCI Imaging Data Commons / CPTAC-SAR（CC BY 4.0）· 仅供三维可视化与教学演示，不用于医疗诊断。</p>
+      </div>
+    </div>
+  </aside>
+
+  <section class="slice-card" id="slice-card">
+    <div class="slice-head">
+      <div>
+        <div class="slice-title">CT 横断面</div>
+        <div class="slice-sub" id="slice-label">第 — 层</div>
+      </div>
+      <button class="icon-btn play-btn" id="slice-play" title="自动播放切片" aria-label="自动播放切片">▶</button>
+    </div>
+    <div class="slice-view">
+      <canvas id="slice-canvas" width="256" height="242"></canvas>
+      <div class="slice-corner" id="slice-window-label">骨窗</div>
+    </div>
+    <input type="range" id="range-slice" min="0" max="938" value="0" step="1">
+    <div class="slice-foot"><span>足侧</span><span id="slice-position">—</span><span>头侧</span></div>
+  </section>
+
+  <footer class="foot">
+    <span class="hint">拖拽旋转 · 滚轮缩放 · 右键平移</span>
+    <span class="fps" id="fps">—</span>
+  </footer>
+
+  <div class="compare-modal" id="compare-modal" hidden>
+    <div class="compare-dialog" role="dialog" aria-modal="true" aria-labelledby="compare-title">
+      <div class="compare-head">
+        <div>
+          <div class="compare-kicker">INPUT / RECONSTRUCTION</div>
+          <div class="compare-title" id="compare-title">原始 CT 与复原骨骼对照</div>
+        </div>
+        <button class="icon-btn compare-close" id="compare-close" title="关闭" aria-label="关闭对照窗口">×</button>
+      </div>
+      <div class="compare-grid">
+        <figure class="compare-pane">
+          <figcaption><span class="tag">输入</span>原始 CT 图像<span class="compare-meta" id="compare-left-note">骨窗</span></figcaption>
+          <div class="compare-view"><canvas id="compare-left" width="320" height="320"></canvas></div>
+        </figure>
+        <figure class="compare-pane">
+          <figcaption><span class="tag tag-ai">复原</span>AI 骨掩膜重建<span class="compare-meta" id="compare-right-note">同层 · 混合骨掩膜</span></figcaption>
+          <div class="compare-view">
+            <canvas id="compare-right" width="320" height="320"></canvas>
+            <div class="compare-loading" id="compare-loading" hidden>正在加载 AI 骨掩膜…</div>
+          </div>
+        </figure>
+      </div>
+      <div class="compare-foot">
+        <span>第 <span id="compare-slice">—</span> 层</span>
+        <input type="range" id="compare-range" min="0" max="974" step="1" value="0" aria-label="对照窗口切片">
+        <span class="compare-hint">同一层 · 左侧为输入，右侧为复原</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="compare-modal" id="upload-modal" hidden>
+    <div class="compare-dialog upload-dialog" role="dialog" aria-modal="true" aria-labelledby="upload-title">
+      <div class="compare-head">
+        <div>
+          <div class="compare-kicker">NEW CASE · 3D RECONSTRUCTION</div>
+          <div class="compare-title" id="upload-title">上传新数据重建骨骼</div>
+        </div>
+        <button class="icon-btn compare-close" id="upload-close" title="关闭" aria-label="关闭上传窗口">×</button>
+      </div>
+      <div class="upload-body">
+        <label class="upload-pick">
+          <span class="upload-pick-label">选择 CT 文件（DICOM zip / NIfTI）</span>
+          <input type="file" id="upload-file" accept=".zip,.nii,.nii.gz">
+        </label>
+        <div class="upload-hint">压缩包里可以是 DICOM 序列，也可以直接上传 .nii / .nii.gz。只支持 CT；文件只在本机处理。后台使用 CPU 推理，通常需要 10–20 分钟。</div>
+        <div class="upload-actions"><button class="btn upload-start" id="upload-start">开始重建新骨骼</button></div>
+        <div class="upload-bar"><div class="upload-fill" id="upload-fill"></div></div>
+        <div class="upload-status" id="upload-status">等待选择文件。</div>
+        <a class="btn upload-open" id="upload-open" hidden target="_blank" rel="noopener">打开新骨骼</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="loading-inner">
+      <div class="loading-kicker">CPTAC-SAR · WHOLE-BODY CT</div>
+      <div class="loading-title">正在重构骨骼</div>
+      <div class="loading-bar"><div class="loading-fill" id="loading-fill"></div></div>
+      <div class="loading-status" id="loading-status">准备数据…</div>
+    </div>
+  </div>
+
+  <noscript><div class="loading"><div class="loading-inner"><div class="loading-title">需要启用 JavaScript</div></div></div></noscript>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
